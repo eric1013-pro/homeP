@@ -3609,7 +3609,7 @@
     }
 
     /* =====================================================
-       21. MASTER ADMIN MODE (thre3ric / supersungwoo)
+       21. MASTER ADMIN MODE
        ===================================================== */
     .master-pill-btn {
       padding: 6px 11px;
@@ -9374,12 +9374,18 @@
 
     /* =====================================================
        11. VISITOR CHEER REACTIONS, GUESTBOOK & MASTER ADMIN MODE
-           (ID: thre3ric / PW: supersungwoo)
        ===================================================== */
     const STORAGE_KEY = 'thre3ricStudio.hub.v1';
     const MASTER_AUTH_KEY = 'thre3ricStudio.masterAuth.v1';
     const MASTER_ID = 'thre3ric';
-    const MASTER_PW = 'supersungwoo';
+    const MASTER_PW_CODE = 'MP1.e5FlPfU-KqlCRjImNayztA.rRLK57Kwbr1Dy9SFnwBpInAf3cCpxACazTXnngevXE4'; // 비밀번호는 적지 않는다. 되돌릴 수 없는 암호 코드만 둔다
+    async function masterPwOk(pw) {
+      const un = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const [, salt, want] = MASTER_PW_CODE.split('.');
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+      const got = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un(salt), iterations: 600000 }, key, 256));
+      return un(want).every((v, i) => v === got[i]);
+    }
     let isMasterAdmin = sessionStorage.getItem(MASTER_AUTH_KEY) === 'true';
 
     // Default guestbook without 유지성
@@ -9527,7 +9533,7 @@
       });
     });
 
-    /* ★ MASTER ADMIN CONSOLE LOGIC (ID: thre3ric / PW: supersungwoo) ★ */
+    /* ★ MASTER ADMIN CONSOLE LOGIC ★ */
     const masterModal = document.getElementById('master-admin-modal');
     const masterAdminBtn = document.getElementById('master-admin-btn');
     const gbMasterBtn = document.getElementById('gb-master-btn');
@@ -9607,11 +9613,17 @@
     document.getElementById('master-close-foot').addEventListener('click', closeMasterModal);
     masterModal.addEventListener('click', (e) => { if (e.target === masterModal) closeMasterModal(); });
 
-    masterLoginForm.addEventListener('submit', (e) => {
+    masterLoginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const idVal = document.getElementById('master-id-input').value.trim();
       const pwVal = document.getElementById('master-pw-input').value;
-      if (idVal === MASTER_ID && pwVal === MASTER_PW) {
+      const loginBtn = masterLoginForm.querySelector('button[type="submit"]');
+      if (loginBtn.disabled) return;
+      loginBtn.disabled = true;
+      let pwOk = false;
+      try { pwOk = await masterPwOk(pwVal); } catch (err) { console.warn('비밀번호를 확인하지 못했습니다', err); }
+      loginBtn.disabled = false;
+      if (idVal === MASTER_ID && pwOk) {
         isMasterAdmin = true;
         sessionStorage.setItem(MASTER_AUTH_KEY, 'true');
         document.getElementById('master-pw-input').value = '';
